@@ -44,6 +44,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionListener;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.math.BigDecimal;
@@ -668,136 +670,41 @@ public class RealImageViewer<T extends Algebra<T,U>, U> {
 				frame.repaint();
 			}
 		});
-		dispRange.addActionListener(new ActionListener() {
-			
-			boolean cancelled = false;
+		dispRange.addActionListener(e -> {
+			BigDecimal lower = actualMin();
+			BigDecimal upper = actualMax();
+			JDialog dlg = new JDialog(frame, "Display Range", Dialog.ModalityType.DOCUMENT_MODAL);
+			DisplayRangePanel panel = new DisplayRangePanel(lower, upper, effectiveMin(), effectiveMax(),
+					(low, high) -> {
+						dispMin = low.compareTo(lower) == 0 ? null : new HighPrecisionMember(low);
+						dispMax = high.compareTo(upper) == 0 ? null : new HighPrecisionMember(high);
+						updateDisplayLabels(dispMinLabel, dispMaxLabel);
+						pz.draw();
+						frame.repaint();
+					});
 
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				
-				String origMinStrVal = effectiveMinToStr();
-				
-				String origMaxStrVal = effectiveMaxToStr();
-				
-				JDialog dlg = new JDialog(frame, "", Dialog.ModalityType.DOCUMENT_MODAL);
-				
-				dlg.getContentPane().setLayout(new BoxLayout(dlg.getContentPane(), BoxLayout.Y_AXIS));
-				
-				dlg.add(new JLabel("Choose two values that specify the range of values to display"));
-				
-				JButton resetButton = new JButton("Reset");
-				
-				dlg.add(resetButton);
-				
-				dlg.add(new JLabel("Min displayable value"));
-				
-				JTextField minField = new JTextField(20);
-				
-				minField.setText(origMinStrVal);
-				
-				dlg.add(minField);
-
-				dlg.add(new JLabel("Max displayable value"));
-
-				JTextField maxField = new JTextField(20);
-				
-				maxField.setText(origMaxStrVal);
-				
-				dlg.add(maxField);
-
-				resetButton.addActionListener(new ActionListener() {
-
-					@Override
-					public void actionPerformed(ActionEvent e) {
-					
-						dispMin = null;
-						
-						dispMax = null;
-						
-						minField.setText(min.toString());
-						
-						maxField.setText(max.toString());
-					}
-				});
-				JButton ok = new JButton("Ok");
-				ok.addActionListener(new ActionListener() {
-					
-					@Override
-					public void actionPerformed(ActionEvent e) {
-					
-						cancelled = false;
-						
-						dlg.setVisible(false);
-					}
-				});
-				JButton cancel = new JButton("Cancel");
-				cancel.addActionListener(new ActionListener() {
-					
-					@Override
-					public void actionPerformed(ActionEvent e) {
-						
-						cancelled = true;
-						
-						dlg.setVisible(false);
-					}
-				});
-				dlg.add(ok);
-				dlg.add(cancel);
-				dlg.pack();
-				dlg.setVisible(true);
-					
-				String minStr = minField.getText();
-				
-				String maxStr = maxField.getText();
-				
-				if (cancelled) {
-				
-					minStr = origMinStrVal;
-					maxStr = origMaxStrVal;
+			dlg.setContentPane(panel);
+			dlg.getRootPane().setDefaultButton(panel.ok);
+			dlg.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+			dlg.addWindowListener(new WindowAdapter() {
+				@Override
+				public void windowClosing(WindowEvent event) {
+					panel.cancel.doClick(0);
 				}
-				else {
-					
-					minStr = minField.getText();
-					maxStr = maxField.getText();
-				}
-				if (minStr == null || minStr.length() == 0 || minStr.equals(min.toString())) {
-					
-					dispMin = null;
-				}
-				else {
-					
-					dispMin = G.HP.construct(minStr);
-				}
-				if (maxStr == null || maxStr.length() == 0 || maxStr.equals(max.toString())) {
-					
-					dispMax = null;
-				}
-				else {
-					
-					dispMax = G.HP.construct(maxStr);
-				}
-
-				String dispMinStr = effectiveMinToStr();
-				
-				String dispMaxStr = effectiveMaxToStr();
-				
-				if (dispMinStr.length() > DISP_MIN_MAX_CHAR_COUNT)
-					dispMinStr = dispMinStr.substring(0,DISP_MIN_MAX_CHAR_COUNT) + "...";
-				
-				if (dispMaxStr.length() > DISP_MIN_MAX_CHAR_COUNT)
-					dispMaxStr = dispMaxStr.substring(0,DISP_MIN_MAX_CHAR_COUNT) + "...";
-				
-				dispMinLabel.setText("Disp Min: " + dispMinStr);
-				
-				dispMaxLabel.setText("Disp Max: " + dispMaxStr);
-				
-				pz.draw();
-				
-				frame.repaint();
-			}
-			
+			});
+			panel.ok.addActionListener(event -> {
+				panel.finish(true);
+				dlg.dispose();
+			});
+			panel.cancel.addActionListener(event -> {
+				panel.finish(false);
+				dlg.dispose();
+			});
+			dlg.pack();
+			dlg.setLocationRelativeTo(frame);
+			dlg.setVisible(true);
 		});
-		
+
 		toColor.addActionListener(new ActionListener() {
 			
 			@Override
@@ -1881,29 +1788,17 @@ public class RealImageViewer<T extends Algebra<T,U>, U> {
 				
 				String maxStr = max.toString();
 				
-				String dispMinStr = effectiveMinToStr();
-				
-				String dispMaxStr = effectiveMaxToStr();
-				
 				if (minStr.length() > MIN_MAX_CHAR_COUNT)
 					minStr = minStr.substring(0,MIN_MAX_CHAR_COUNT) + "...";
 				
 				if (maxStr.length() > MIN_MAX_CHAR_COUNT)
 					maxStr = maxStr.substring(0,MIN_MAX_CHAR_COUNT) + "...";
 				
-				if (dispMinStr.length() > DISP_MIN_MAX_CHAR_COUNT)
-					dispMinStr = dispMinStr.substring(0,DISP_MIN_MAX_CHAR_COUNT) + "...";
-				
-				if (dispMaxStr.length() > DISP_MIN_MAX_CHAR_COUNT)
-					dispMaxStr = dispMaxStr.substring(0,DISP_MIN_MAX_CHAR_COUNT) + "...";
-				
 				minLabel.setText("Min: " + minStr);
 				
 				maxLabel.setText("Max: " + maxStr);
 				
-				dispMinLabel.setText("Disp Min: " + dispMinStr);
-				
-				dispMaxLabel.setText("Disp Max: " + dispMaxStr);
+				updateDisplayLabels(dispMinLabel, dispMaxLabel);
 				
 				pz.draw();
 				
@@ -1934,33 +1829,32 @@ public class RealImageViewer<T extends Algebra<T,U>, U> {
 		
 		String maxStr = max.toString();
 		
-		String dispMinStr = effectiveMinToStr();
-		
-		String dispMaxStr = effectiveMaxToStr();
-		
 		if (minStr.length() > MIN_MAX_CHAR_COUNT)
 			minStr = minStr.substring(0,MIN_MAX_CHAR_COUNT) + "...";
 		
 		if (maxStr.length() > MIN_MAX_CHAR_COUNT)
 			maxStr = maxStr.substring(0,MIN_MAX_CHAR_COUNT) + "...";
 		
-		if (dispMinStr.length() > DISP_MIN_MAX_CHAR_COUNT)
-			dispMinStr = dispMinStr.substring(0,DISP_MIN_MAX_CHAR_COUNT) + "...";
-		
-		if (dispMaxStr.length() > DISP_MIN_MAX_CHAR_COUNT)
-			dispMaxStr = dispMaxStr.substring(0,DISP_MIN_MAX_CHAR_COUNT) + "...";
-		
 		minLabel.setText("Min: " + minStr);
 		
 		maxLabel.setText("Max: " + maxStr);
 		
-		dispMinLabel.setText("Disp Min: " + dispMinStr);
-		
-		dispMaxLabel.setText("Disp Max: " + dispMaxStr);
+		updateDisplayLabels(dispMinLabel, dispMaxLabel);
 
 		pz.draw();
 		
 		frame.repaint();
+	}
+
+	private void updateDisplayLabels(JLabel minLabel, JLabel maxLabel) {
+		String low = effectiveMinToStr();
+		String high = effectiveMaxToStr();
+		if (low.length() > DISP_MIN_MAX_CHAR_COUNT)
+			low = low.substring(0, DISP_MIN_MAX_CHAR_COUNT) + "...";
+		if (high.length() > DISP_MIN_MAX_CHAR_COUNT)
+			high = high.substring(0, DISP_MIN_MAX_CHAR_COUNT) + "...";
+		minLabel.setText("Disp Min: " + low);
+		maxLabel.setText("Disp Max: " + high);
 	}
 
 	private BigDecimal actualMin() {

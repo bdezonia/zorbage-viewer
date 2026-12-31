@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.bdezonia</groupId>
   <artifactId>zorbage-viewer</artifactId>
-  <version>0.3.9</version>
+  <version>0.4.0</version>
   <packaging>jar</packaging>
   <name>zorbage-viewer</name>
   <url>https://github.com/bdezonia/zorbage-viewer</url>
@@ -119,25 +119,50 @@
   <build>
     <plugins>
       <plugin>
-        <artifactId>maven-assembly-plugin</artifactId>
-          <executions>
-            <execution>
-              <phase>package</phase>
-              <goals>
-                <goal>single</goal>
-              </goals>
-            </execution>
-          </executions>
-          <configuration>
-            <descriptorRefs>
-              <descriptorRef>jar-with-dependencies</descriptorRef>
-            </descriptorRefs>
-            <archive>
-              <manifest>
-                <mainClass>nom.bdezonia.zorbage.viewer.Main</mainClass>
-              </manifest>
-            </archive>
-          </configuration>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.5.3</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <!-- Preserves your existing filename and keeps the main JAR clean for Maven Central -->
+              <shadedArtifactAttached>true</shadedArtifactAttached>
+              <shadedClassifierName>jar-with-dependencies</shadedClassifierName>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+
+              <transformers>
+                <!-- Merges META-INF/services/* (ImageReaderSpi, ImageWriterSpi, SLF4J, etc.) -->
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer" />
+
+                <!-- Merges SciJava's @Plugin JSON indices so LogService and SCIFIO formats both load -->
+                <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                  <resource>META-INF/json/org.scijava.plugin.Plugin</resource>
+                </transformer>
+
+                <!-- Sets the executable Main-Class -->
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                  <mainClass>nom.bdezonia.zorbage.viewer.Main</mainClass>
+                </transformer>
+              </transformers>
+
+              <filters>
+                <filter>
+                  <!-- Strips signature files from dependencies to prevent SecurityException at runtime -->
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <artifactId>maven-compiler-plugin</artifactId>
